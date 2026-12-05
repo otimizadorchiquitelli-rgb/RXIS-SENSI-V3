@@ -82,10 +82,11 @@ class Bridge(private val c: Context) {
         if (!Sh.granted()) { Sh.ask(); throw Exception("Autorize o acesso solicitado e tente novamente.") }
     }
 
-    private fun sh(cmd: String) {
+    private fun sh(cmd: String): String {
         needSh()
         val o = Sh.run(cmd)
         if (o.contains("Exception") || o.contains("Error")) throw Exception(o.trim().take(120))
+        return o
     }
 
     private fun bg(cmd: String) {
@@ -135,41 +136,4 @@ class Bridge(private val c: Context) {
                 put("y", "min_refresh_rate", if (on) hz.toString() else "0.0")
                 put("y", "peak_refresh_rate", hz.toString())
             }
-            "ptr" -> put("y", "pointer_speed", if (on) lvl.toString() else "0")
-            "dns_cf", "dns_ad" -> if (on) {
-                put("g", "private_dns_mode", "hostname")
-                put("g", "private_dns_specifier", if (k == "dns_cf") "one.one.one.one" else "dns.adguard.com")
-            } else put("g", "private_dns_mode", "opportunistic")
-            "captive" -> put("g", "captive_portal_mode", b(on, "0", "1"))
-            "wifiscan" -> for (n in listOf("wifi_scan_always_enabled", "ble_scan_always_enabled")) put("g", n, b(on, "0", "1"))
-            "ota" -> put("g", "ota_disable_automatic_update", b(on, "1", "0"))
-            "badwifi" -> put("g", "network_avoid_bad_wifi", b(on, "1", "0"))
-            "mobile" -> put("g", "mobile_data_always_on", b(on, "0", "1"))
-            "vol" -> if (on) {
-                val am = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, (am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * lvl / 100.0).toInt(), 0)
-            }
-            "dnd" -> {
-                val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                if (!nm.isNotificationPolicyAccessGranted) {
-                    c.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    throw Exception("Libere o acesso a Não perturbe e aplique de novo")
-                }
-                nm.setInterruptionFilter(if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL)
-            }
-            "sync" -> android.content.ContentResolver.setMasterSyncAutomatically(!on)
-            "noblur" -> put("g", "disable_window_blurs", b(on, "1", "0"))
-            "stay" -> put("g", "stay_on_while_plugged_in", b(on, "3", "0"))
-            "vulkan" -> sh(if (on) "setprop debug.hwui.renderer skiavk" else "setprop debug.hwui.renderer ''")
-            "econ" -> if (on) { put("g", "low_power", "0"); put("g", "low_power_trigger_level", "0") }
-            "dorm" -> bg(if (on) "for p in \$(pm list packages -3 | cut -d: -f2); do am set-standby-bucket \$p rare; done" else "for p in \$(pm list packages -3 | cut -d: -f2); do am set-standby-bucket \$p active; done")
-            "cache" -> if (on) bg("pm trim-caches 999G")
-            "logs" -> sh(if (on) "logcat -G 64K" else "logcat -G 256K")
-            "perf" -> sh(if (on) "cmd power set-fixed-performance-mode-enabled true" else "cmd power set-fixed-performance-mode-enabled false")
-            "compile" -> if (on) bg("cmd package compile -m speed-profile -a")
-            "ram" -> if (on) sh("am kill-all")
-            "backup" -> sh(if (on) "bmgr enable false" else "bmgr enable true")
-            else -> throw Exception("Função ainda não disponível")
-        }
-    }
-}
+            "ptr" -> put("y", "pointer_speed", if (on)
