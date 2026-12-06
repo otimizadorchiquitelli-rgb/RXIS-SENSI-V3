@@ -14,7 +14,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-      - run: gradle assembleDebug --no-daemon
+      - name: Build
+        run: |
+          set +e
+          gradle assembleDebug --no-daemon --console=plain > build.log 2>&1
+          code=$?
+          grep -E '^e: ' build.log | head -10 | sed 's/^/::error::/'
+          grep -A8 'What went wrong' build.log | head -12 | sed 's/^/::error::/'
+          exit $code
       - uses: actions/upload-artifact@v4
         with:
           name: RXIS-SENSI-V3-APK
